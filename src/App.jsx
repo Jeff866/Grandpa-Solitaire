@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import Header from "./components/Header";
+import GameButton from "./components/GameButton";
 import StatusBar from "./components/StatusBar";
 import StockArea from "./components/StockArea";
 import DealPile from "./components/DealPile";
@@ -34,6 +35,8 @@ import {
 } from "./game/play";
 
 export default function App() {
+  const [undoHistory, setUndoHistory] = useState([]);
+
   const [won, setWon] =
     useState(false);
 
@@ -72,6 +75,7 @@ export default function App() {
       createDeck()
     );
 
+    setUndoHistory([]);
     setWon(false);
     setSelectedSource(null);
     setDraggedSource(null);
@@ -122,11 +126,32 @@ export default function App() {
 
     action(updated);
 
+    const foundationCount = (state) =>
+      [...state.ascending, ...state.descending].reduce(
+        (total, pile) => total + pile.length, 0
+      );
+
+    if (foundationCount(updated) > foundationCount(game)) {
+      setUndoHistory((history) => [...history, game]);
+    } else if (JSON.stringify(updated) !== JSON.stringify(game)) {
+      setUndoHistory([]);
+    }
+
     if (isVictory(updated)) {
       setWon(true);
     }
 
     setGame(updated);
+  }
+
+  function undoMove() {
+    if (undoHistory.length === 0) return;
+    const previous = undoHistory[undoHistory.length - 1];
+    setGame(previous);
+    setUndoHistory((history) => history.slice(0, -1));
+    setWon(isVictory(previous));
+    setSelectedSource(null);
+    setDraggedSource(null);
   }
 
   const selectedDealCard =
@@ -859,6 +884,15 @@ export default function App() {
           </section>
 
           <section className="foundation-panel">
+            <div style={{ marginBottom: "6px" }}>
+              <GameButton
+                color="amber"
+                onClick={undoMove}
+                disabled={undoHistory.length === 0}
+              >
+                ↶ Undo
+              </GameButton>
+            </div>
             <FoundationStatus
               ascending={
                 game.ascending
